@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AKS Messager</title>
+  <style>
+    :root { --bg:#0b141a; --panel:#111b21; --panel-2:#15222a; --card:#1f2c34; --input:#202c33; --mine:#005c4b; --accent:#00a884; --border:#222e35; --tick:#53bdeb; }
+    body.light { --bg:#efeae2; --panel:#f0f2f5; --panel-2:#e9edef; --card:#ffffff; --input:#ffffff; --mine:#d9fdd3; --accent:#008069; --border:#d1d7db; }
+    * { box-sizing:border-box; font-family:system-ui,sans-serif; }
+    body { margin:0; background:var(--bg); color:#e9edef; height:100dvh; overflow:hidden; }
+    body.light { color:#111b21; }
+    .view { display:none; flex-direction:column; height:100dvh; width:100vw; overflow:hidden; position:relative; }
+    .view.active { display:flex; }
+
+    /* 1. HOME + SLIDE-IN LEFT DRAWER */
+    .home-stage { display:flex; flex:1; min-height:0; width:100vw; overflow:hidden; }
+    .home-drawer { width:0; opacity:0; overflow:hidden; background:var(--panel-2); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:12px 0; gap:10px; transition:width 0.22s ease, opacity 0.18s ease, padding 0.22s ease; flex-shrink:0; }
+    .home-drawer.open { width:215px; max-width:56vw; opacity:1; padding:12px 9px; overflow-y:auto; }
+    .home-main { flex:1; min-width:100vw; display:flex; flex-direction:column; height:100%; overflow:hidden; transition:min-width 0.22s ease; }
+    .home-drawer.open + .home-main { min-width:calc(100vw - 215px); }
+    @media (max-width:460px) {
+      .home-drawer.open + .home-main { min-width:44vw; }
+    }
+
+    .pfp-box { display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px; }
+    .pfp-wrap { position:relative; width:76px; height:76px; }
+    .pfp-img { width:76px; height:76px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:var(--card); display:block; }
+    .pfp-edit-badge { position:absolute; right:0; bottom:0; background:var(--accent); color:#06281e; border:none; border-radius:999px; padding:2px 7px; font-size:0.65rem; font-weight:800; cursor:pointer; }
+    .bio-text { font-size:0.78rem; font-weight:700; word-break:break-word; cursor:pointer; }
+    .name-field { width:100%; background:var(--input); color:inherit; border:1px solid var(--border); border-radius:7px; padding:6px 8px; font-size:0.78rem; text-align:center; outline:none; }
+    .clock-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:7px 6px; text-align:center; }
+    .clock-time { font-size:0.86rem; font-weight:700; }
+    .clock-date { font-size:0.66rem; opacity:0.82; margin-top:2px; }
+    .sec-box { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:6px; display:flex; flex-direction:column; gap:5px; }
+    .sec-title { font-size:0.64rem; font-weight:800; letter-spacing:0.6px; color:var(--accent); text-align:center; }
+    .side-btn { background:var(--panel-2); color:inherit; border:1px solid var(--border); border-radius:6px; padding:6px 7px; font-size:0.72rem; text-align:left; cursor:pointer; }
+
+    .home-header { background:var(--panel); padding:12px 14px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+    .brand { font-size:1.25rem; font-weight:700; color:#f8fafc; }
+    body.light .brand { color:#111b21; }
+    .head-right { display:flex; align-items:center; gap:12px; }
+    .online-pill { font-size:0.72rem; color:var(--accent); font-weight:700; background:rgba(0,168,132,0.14); border:none; border-radius:999px; padding:3px 9px; cursor:pointer; }
+    .icon-btn { background:none; border:none; color:#e9edef; font-size:1.1rem; cursor:pointer; }
+    body.light .icon-btn { color:#111b21; }
+    .search-wrap { padding:4px 14px 8px; background:var(--panel); flex-shrink:0; }
+    .search-pill { width:100%; background:var(--input); color:inherit; border:none; border-radius:999px; padding:9px 14px; font-size:0.9rem; outline:none; }
+    .filter-strip { display:flex; gap:6px; padding:4px 14px 10px; background:var(--panel); border-bottom:1px solid var(--border); overflow-x:auto; align-items:center; flex-shrink:0; }
+    .f-pill { background:var(--input); color:#94a3b8; border:none; border-radius:999px; padding:5px 12px; font-size:0.76rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+    .f-pill.active { background:rgba(0,168,132,0.2); color:var(--accent); }
+    .home-list { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; }
+    .archived-row { display:flex; justify-content:space-between; align-items:center; padding:11px 16px; cursor:pointer; }
+    .archived-left { display:flex; align-items:center; gap:14px; font-size:0.86rem; font-weight:600; color:#cbd5e1; }
+    body.light .archived-left { color:#111b21; }
+    .archived-count { font-size:0.76rem; color:var(--accent); font-weight:700; }
+    .chat-row { display:flex; align-items:center; gap:12px; padding:10px 14px; cursor:pointer; }
+    .chat-row:active { background:rgba(255,255,255,0.06); }
+    .ring-avatar { width:46px; height:46px; border-radius:50%; border:2px solid var(--accent); background:var(--card); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1rem; color:#f8fafc; flex-shrink:0; }
+    body.light .ring-avatar { color:#111b21; }
+    .chat-main { flex:1; min-width:0; }
+    .chat-line-1 { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .chat-title { font-size:0.92rem; font-weight:600; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    body.light .chat-title { color:#111b21; }
+    .chat-time { font-size:0.7rem; color:#94a3b8; }
+    .chat-line-2 { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px; }
+    .chat-preview { font-size:0.78rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .badge-num { background:var(--accent); color:#06281e; font-size:0.68rem; font-weight:800; min-width:18px; height:18px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; padding:0 5px; }
+    .mini-act-btn { background:var(--input); color:#cbd5e1; border:none; border-radius:6px; padding:3px 7px; font-size:0.68rem; cursor:pointer; }
+    .fab-btn { position:fixed; right:16px; bottom:68px; width:48px; height:48px; border-radius:14px; border:none; background:var(--accent); color:#06281e; font-size:1.4rem; font-weight:700; cursor:pointer; z-index:12; }
+    .bottom-4 { display:flex; background:var(--panel); border-top:1px solid var(--border); padding:4px 0; flex-shrink:0; }
+    .b-tab { flex:1; background:none; border:none; color:#94a3b8; padding:6px 4px; font-size:0.7rem; font-weight:600; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; }
+    .b-tab.active { color:#f8fafc; }
+    body.light .b-tab.active { color:#111b21; }
+    .b-tab.active .b-ico { background:rgba(0,168,132,0.2); color:var(--accent); border-radius:999px; padding:2px 14px; }
+
+    /* CONTACT LIST SHEET */
+    .contact-backdrop { display:none; position:fixed; inset:0; z-index:50; background:rgba(0,0,0,0.55); align-items:flex-end; }
+    .contact-backdrop.open { display:flex; }
+    .contact-sheet { width:100%; max-height:76dvh; background:var(--panel); border-top-left-radius:18px; border-top-right-radius:18px; border-top:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+    .contact-head { padding:12px 14px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+    .contact-list { flex:1; overflow-y:auto; padding:8px 12px; display:flex; flex-direction:column; gap:6px; }
+    .contact-item { display:flex; align-items:center; gap:12px; padding:9px 8px; border-radius:10px; cursor:pointer; background:var(--card); }
+    .contact-item:active { background:rgba(0,168,132,0.18); }
+
+    /* 2. FULL-SCREEN CHAT ROOM VIEW */
+    .room-top { background:var(--panel); padding:8px 10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-shrink:0; }
+    .room-top-l { display:flex; align-items:center; gap:8px; min-width:0; }
+    .room-av { width:38px; height:38px; border-radius:50%; border:1.5px solid var(--accent); background:var(--card); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.9rem; flex-shrink:0; }
+    .room-name-wrap { display:flex; flex-direction:column; min-width:0; }
+    .room-title-main { font-size:0.96rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .room-sub-status { font-size:0.7rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .room-top-r { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+    .room-subbar { background:var(--panel-2); border-bottom:1px solid var(--border); padding:5px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.72rem; flex-shrink:0; }
+    .r-search { background:var(--input); color:inherit; border:none; border-radius:999px; padding:4px 10px; font-size:0.74rem; width:104px; outline:none; }
+    #messages { flex:1; min-height:0; overflow-y:auto; padding:12px 10px; display:flex; flex-direction:column; gap:8px; background-color:var(--bg); background-size:cover; background-position:center; }
+    .sys-pill { align-self:center; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:6px 12px; font-size:0.72rem; color:#cbd5e1; text-align:center; max-width:92%; }
+    body.light .sys-pill { color:#111b21; }
+    .msg { background:rgba(31,44,52,0.94); padding:8px 10px; border-radius:10px; max-width:86%; align-self:flex-start; }
+    body.light .msg { background:rgba(255,255,255,0.96); }
+    .msg.mine { background:rgba(0,92,75,0.96); align-self:flex-end; }
+    body.light .msg.mine { background:rgba(217,253,211,0.98); }
+    .msg.match { outline:2px solid var(--accent); }
+    .meta { font-size:0.68rem; opacity:0.85; margin-bottom:3px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+    .tick { color:var(--tick); font-weight:700; font-size:0.72rem; }
+    .del-btn { background:none; border:none; color:#ff8a80; font-weight:700; cursor:pointer; padding:0 2px; font-size:0.82rem; }
+    .msg-img { max-width:100%; max-height:190px; border-radius:8px; margin-top:5px; display:block; }
+    .msg-audio { margin-top:5px; max-width:100%; height:32px; }
+    .reactions { display:flex; gap:4px; margin-top:5px; flex-wrap:wrap; }
+    .react-btn { background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.12); color:inherit; border-radius:999px; padding:1px 7px; font-size:0.7rem; cursor:pointer; }
+    #typing { padding:2px 10px; font-size:0.74rem; color:var(--accent); min-height:18px; font-style:italic; background:var(--panel-2); flex-shrink:0; }
+    #replyBanner { display:none; background:var(--panel); border-left:3px solid var(--accent); padding:5px 10px; font-size:0.74rem; justify-content:space-between; align-items:center; flex-shrink:0; }
+    .emoji-bar { display:flex; gap:5px; padding:5px 8px; background:var(--panel-2); overflow-x:auto; border-top:1px solid var(--border); flex-shrink:0; }
+    .emoji-btn { background:var(--card); border:none; border-radius:6px; padding:4px 7px; font-size:0.9rem; cursor:pointer; }
+    .room-form { display:flex; gap:6px; padding:7px 8px; background:transparent; align-items:center; flex-shrink:0; }
+    .msg-capsule { flex:1; display:flex; align-items:center; gap:6px; background:var(--input); border-radius:999px; padding:4px 10px; min-width:0; }
+    input.in-box { flex:1; padding:6px 4px; border:none; background:transparent; color:inherit; outline:none; min-width:0; font-size:0.95rem; }
+    .tool-btn { background:none; border:none; color:#94a3b8; font-size:1rem; cursor:pointer; padding:4px; flex-shrink:0; }
+    .send-circle { width:40px; height:40px; border-radius:50%; border:none; background:var(--accent); color:#06281e; font-weight:700; cursor:pointer; font-size:0.95rem; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+
+    /* SERVICES & SETTINGS */
+    .svc-scroll { flex:1; min-height:0; overflow-y:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
+    .svc-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .svc-title { font-size:0.9rem; font-weight:700; margin-bottom:6px; color:var(--accent); }
+    .svc-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:0.84rem; gap:8px; }
+    .svc-row:last-child { border-bottom:none; }
+    .svc-btn { background:var(--accent); color:#06281e; border:none; border-radius:8px; padding:6px 10px; font-size:0.76rem; font-weight:700; cursor:pointer; }
+    .svc-subbtn { background:var(--input); color:inherit; border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:0.76rem; font-weight:600; cursor:pointer; }
+    .dot-backdrop { display:none; position:fixed; inset:0; z-index:40; background:rgba(0,0,0,0.25); }
+    .dot-backdrop.open { display:block; }
+    .dot-menu { display:none; position:fixed; top:48px; right:10px; width:205px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:6px 0; z-index:45; box-shadow:0 8px 24px rgba(0,0,0,0.45); }
+    .dot-menu.open { display:block; }
+    .dot-item { width:100%; background:none; border:none; color:inherit; padding:11px 16px; text-align:left; font-size:0.88rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+    .dot-green { width:8px; height:8px; border-radius:50%; background:var(--accent); display:inline-block; }
+    .set-top { background:var(--panel); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .set-scroll { flex:1; min-height:0; overflow-y:auto; padding-bottom:24px; }
+    .set-hero { display:flex; flex-direction:column; align-items:center; padding:16px 14px 12px; border-bottom:1px solid var(--border); gap:6px; }
+    .set-av-wrap { position:relative; width:82px; height:82px; }
+    .set-av { width:82px; height:82px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:var(--card); display:block; }
+    .set-av-btn { position:absolute; right:0; bottom:0; background:var(--accent); color:#06281e; border:none; border-radius:999px; padding:2px 7px; font-size:0.66rem; font-weight:800; cursor:pointer; }
+    .set-name-row { font-size:1.02rem; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; text-align:center; }
+    .set-handle { font-size:0.82rem; color:#94a3b8; cursor:pointer; }
+    .set-row { display:flex; align-items:center; gap:16px; padding:13px 16px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.03); }
+    .set-row:active { background:rgba(255,255,255,0.05); }
+    .set-ico { font-size:1.1rem; width:24px; text-align:center; color:#94a3b8; flex-shrink:0; }
+    .set-texts { flex:1; min-width:0; }
+    .set-title { font-size:0.92rem; font-weight:500; }
+    .set-sub { font-size:0.76rem; color:#94a3b8; margin-top:2px; }
+    .set-badge { width:8px; height:8px; border-radius:50%; background:var(--accent); }
+  </style>
+</head>
+<body>
+  <!-- 1. HOME LIST + SLIDE-IN LEFT DRAWER -->
+  <section class="view active" id="homeView">
+    <div class="home-stage">
+      <aside class="home-drawer" id="homeDrawer">
+        <div class="pfp-box">
+          <div class="pfp-wrap">
+            <img id="pfpImg" class="pfp-img" alt="Profile" />
+            <button type="button" class="pfp-edit-badge" id="pfpEditBtn">Edit</button>
+            <input type="file" id="pfpFile" accept="image/*" style="display:none;" />
+          </div>
+          <div class="bio-text" id="bioText">..... Aki • BOY 🤍</div>
+          <input id="name" class="name-field" type="text" placeholder="Name" value="Aki" required />
+        </div>
+        <div class="clock-card">
+          <div class="clock-time" id="liveTime">--:--:--</div>
+          <div class="clock-date" id="liveDate">---</div>
+        </div>
+        <div class="sec-box">
+          <div class="sec-title">•• MODS ••</div>
+          <button type="button" class="side-btn" id="galleryWallBtn">🖼️ Gallery Wallpaper</button>
+          <input type="file" id="wallFile" accept="image/*" style="display:none;" />
+          <button type="button" class="side-btn" id="presetWallBtn">🎨 Preset Wallpaper</button>
+          <button type="button" class="side-btn" id="themeBtn">🌓 Switch Theme</button>
+          <button type="button" class="side-btn" id="soundBtn">🔔 Sound: ON</button>
+        </div>
+        <div class="sec-box">
+          <div class="sec-title">•• GENERAL ••</div>
+          <button type="button" class="side-btn" id="drawerArchBtn">🔒 Archived (Secret)</button>
+          <button type="button" class="side-btn" id="setSecretPinBtn">🔐 Secret Room PIN</button>
+          <button type="button" class="side-btn" id="exportBtn">📄 Export Chat (.txt)</button>
+          <button type="button" class="side-btn" id="backupJsonBtn">💾 Backup / Restore</button>
+          <input type="file" id="restoreFile" accept="application/json" style="display:none;" />
+        </div>
+        <div class="sec-box">
+          <div class="sec-title">•• SETTINGS ••</div>
+          <button type="button" class="side-btn" id="drawerOpenSettings">⚙️ Settings</button>
+          <button type="button" class="side-btn" id="closeDrawerBtn">✕ Close Drawer</button>
+        </div>
+      </aside>
+
+      <div class="home-main" id="homeMain">
+        <header class="home-header">
+          <span class="brand">AKS Messager</span>
+          <div class="head-right">
+            <button type="button" class="online-pill" id="homeOnline">1 online</button>
+            <button type="button" class="icon-btn" id="homeCamBtn">📷</button>
+            <button type="button" class="icon-btn" id="threeDotBtn" aria-label="Menu">⋮</button>
+          </div>
+        </header>
+        <div class="search-wrap"><input type="text" class="search-pill" id="homeSearch" placeholder="Search chats or messages..." /></div>
+        <div class="filter-strip">
+          <button type="button" class="f-pill active" data-hfilter="all">All</button>
+          <button type="button" class="f-pill" data-hfilter="unread">Unread</button>
+          <button type="button" class="f-pill" data-hfilter="starred">Starred</button>
+          <button type="button" class="f-pill" data-hfilter="groups">Groups</button>
+          <button type="button" class="f-pill" data-hfilter="people">People</button>
+          <button type="button" class="f-pill" id="homeAddPill">+</button>
+        </div>
+        <div class="home-list" id="homeList">
+          <div class="archived-row" id="homeArchived">
+            <div class="archived-left"><span>🔒</span><span>Archived (Secret)</span></div>
+            <span class="archived-count" id="homeArchCount">PIN</span>
+          </div>
+          <div id="homeThreads">
+            <div class="chat-row" data-room="General" data-kind="people">
+              <div class="ring-avatar">A</div>
+              <div class="chat-main">
+                <div class="chat-line-1"><span class="chat-title">General</span><span class="chat-time">Now</span></div>
+                <div class="chat-line-2"><span class="chat-preview" id="hprev-General">Tap room to open chat</span><button type="button" class="mini-act-btn" data-arch="General">Arch</button><span class="badge-num" id="hbadge-General" style="display:none;">0</span></div>
+              </div>
+            </div>
+            <div class="chat-row" data-room="Friends" data-kind="groups">
+              <div class="ring-avatar">F</div>
+              <div class="chat-main">
+                <div class="chat-line-1"><span class="chat-title">Friends</span><span class="chat-time"></span></div>
+                <div class="chat-line-2"><span class="chat-preview" id="hprev-Friends">Friends chat room</span><button type="button" class="mini-act-btn" data-arch="Friends">Arch</button><span class="badge-num" id="hbadge-Friends" style="display:none;">0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="fab-btn" id="homeFab" title="Select Contact">+</button>
+        <nav class="bottom-4">
+          <button type="button" class="b-tab active" data-bnav="chats"><span class="b-ico">💬</span><span>Chats</span></button>
+          <button type="button" class="b-tab" data-bnav="updates"><span class="b-ico">◎</span><span>Updates</span></button>
+          <button type="button" class="b-tab" data-bnav="communities"><span class="b-ico">👥</span><span>Communities</span></button>
+          <button type="button" class="b-tab" data-bnav="calls"><span class="b-ico">📞</span><span>Calls</span></button>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACT LIST SHEET -->
+  <div class="contact-backdrop" id="contactBackdrop">
+    <div class="contact-sheet" onclick="event.stopPropagation()">
+      <div class="contact-head">
+        <div>
+          <div style="font-size:0.98rem;font-weight:700;">Select contact</div>
+          <div style="font-size:0.72rem;color:#94a3b8;">AKS Messager contacts & rooms</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="svc-btn" id="newContactRoomBtn">+ New</button>
+          <button type="button" class="icon-btn" id="closeContactSheetBtn">✕</button>
+        </div>
+      </div>
+      <div class="contact-list" id="contactList"></div>
+    </div>
+  </div>
+
+  <!-- 2. FULL-SCREEN CHAT ROOM VIEW -->
+  <section class="view" id="roomView">
+    <header class="room-top">
+      <div class="room-top-l">
+        <button type="button" class="icon-btn" id="roomBackBtn" aria-label="Back">←</button>
+        <div class="room-av" id="roomHeaderAv">A</div>
+        <div class="room-name-wrap">
+          <span class="room-title-main" id="activeRoomTitle">General</span>
+          <span class="room-sub-status" id="roomStatusSub">online • AKS Messager</span>
+        </div>
+      </div>
+      <div class="room-top-r">
+        <button type="button" class="icon-btn" id="roomMuteBtn" title="Mute">🔔</button>
+        <button type="button" class="icon-btn" id="roomTimerBtn" title="Disappearing">⏳</button>
+        <button type="button" class="icon-btn" id="roomVoiceCallBtn" title="Voice Call">📞</button>
+        <button type="button" class="icon-btn" id="roomPinBtn" title="Pin">📌</button>
+      </div>
+    </header>
+    <div class="room-subbar">
+      <span id="pinText">📌 Welcome to AKS Messager!</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <input type="text" class="r-search" id="roomSearch" placeholder="Find msg..." />
+        <span id="msgCount">0 msgs</span>
+      </div>
+    </div>
+    <div id="messages"></div>
+    <div id="typing"></div>
+    <div id="replyBanner"><span id="replyText"></span><button type="button" id="cancelReply" style="background:none;border:none;color:#ff8a80;font-weight:700;cursor:pointer;">×</button></div>
+    <div class="emoji-bar" id="emojiBar">
+      <button type="button" class="emoji-btn">😂</button><button type="button" class="emoji-btn">❤️</button><button type="button" class="emoji-btn">🔥</button><button type="button" class="emoji-btn">👍</button><button type="button" class="emoji-btn">😍</button><button type="button" class="emoji-btn">🥺</button>
+      <button type="button" class="emoji-btn" id="pollToolBtn" title="Quick Poll">📊</button>
+      <button type="button" class="emoji-btn" id="locToolBtn" title="Share Location">📍</button>
+      <button type="button" class="emoji-btn" id="clearRoomBtn" title="Clear">🗑️</button>
+    </div>
+    <form class="room-form" id="form">
+      <input type="file" id="photoInput" accept="image/*" style="display:none;" />
+      <div class="msg-capsule">
+        <button type="button" class="tool-btn" id="emojiInsertBtn">😊</button>
+        <input id="input" class="in-box" type="text" inputmode="text" enterkeyhint="send" placeholder="Message" autocomplete="off" />
+        <button type="button" class="tool-btn" id="photoBtn">📷</button>
+        <button type="button" class="tool-btn" id="micBtn">🎤</button>
+      </div>
+      <button type="submit" class="send-circle" title="Send">➤</button>
+    </form>
+  </section>
+
+  <!-- SERVICES / SETTINGS SUB-VIEW -->
+  <section class="view" id="servicesView">
+    <header class="set-top">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="icon-btn" id="svcBackBtn">←</button>
+        <span style="font-size:1.1rem;font-weight:700;" id="svcTitle">Updates</span>
+      </div>
+      <button type="button" class="svc-btn" id="svcActionBtn">+ Status</button>
+    </header>
+    <div class="svc-scroll" id="svcBody"></div>
+    <nav class="bottom-4" id="svcBottomNav">
+      <button type="button" class="b-tab" data-bnav="chats"><span class="b-ico">💬</span><span>Chats</span></button>
+      <button type="button" class="b-tab" data-bnav="updates"><span class="b-ico">◎</span><span>Updates</span></button>
+      <button type="button" class="b-tab" data-bnav="communities"><span class="b-ico">👥</span><span>Communities</span></button>
+      <button type="button" class="b-tab" data-bnav="calls"><span class="b-ico">📞</span><span>Calls</span></button>
+    </nav>
+  </section>
+
+  <!-- THREE-DOT MENU POPOVER -->
+  <div class="dot-backdrop" id="dotBackdrop"></div>
+  <div class="dot-menu" id="dotMenu">
+    <button type="button" class="dot-item" id="menuNewGroup">New group</button>
+    <button type="button" class="dot-item" id="menuNewCommunity">New community</button>
+    <button type="button" class="dot-item" id="menuBroadcast">Broadcast lists</button>
+    <button type="button" class="dot-item" id="menuLinked">Linked devices</button>
+    <button type="button" class="dot-item" id="menuStarred">Starred</button>
+    <button type="button" class="dot-item" id="menuReadAll">Read all</button>
+    <button type="button" class="dot-item" id="menuOpenSettings"><span>Settings</span><span class="dot-green"></span></button>
+  </div>
+
+  <!-- SETTINGS PAGE -->
+  <section class="view" id="settingsView">
+    <header class="set-top">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <button type="button" class="icon-btn" id="setBackBtn">←</button>
+        <span style="font-size:1.15rem;font-weight:700;">Settings</span>
+      </div>
+      <div style="display:flex;gap:14px;">
+        <button type="button" class="icon-btn" id="setSearchBtn">🔍</button>
+        <button type="button" class="icon-btn" id="setQrBtn">⊞</button>
+      </div>
+    </header>
+    <div class="set-scroll">
+      <div class="set-hero">
+        <div class="set-av-wrap">
+          <img id="setAvImg" class="set-av" alt="Profile" />
+          <button type="button" class="set-av-btn" id="setAvEditBtn">Edit</button>
+          <input type="file" id="setAvFile" accept="image/*" style="display:none;" />
+        </div>
+        <div class="set-name-row" id="setProfileBio">..... Aki • BOY 🤍 ▾</div>
+        <div class="set-handle" id="setHandleText">@Aki472</div>
+      </div>
+
+      <div class="set-row" id="rowSubscriptions">
+        <span class="set-ico">◎</span>
+        <div class="set-texts"><div class="set-title">Subscriptions</div><div class="set-sub">Explore premium benefits</div></div>
+        <span class="set-badge"></span>
+      </div>
+      <div class="set-row" id="rowLinked">
+        <span class="set-ico">⧉</span>
+        <div class="set-texts"><div class="set-title">Linked devices</div><div class="set-sub">Use AKS Messager on other devices</div></div>
+      </div>
+      <div class="set-row" id="rowAccount">
+        <span class="set-ico">🔑</span>
+        <div class="set-texts"><div class="set-title">Account</div><div class="set-sub">Display name, @handle, security</div></div>
+      </div>
+      <div class="set-row" id="rowPrivacy">
+        <span class="set-ico">🔒</span>
+        <div class="set-texts"><div class="set-title">Privacy</div><div class="set-sub">Secret Room PIN, archived & locked chats</div></div>
+      </div>
+      <div class="set-row" id="rowLists">
+        <span class="set-ico">☰</span>
+        <div class="set-texts"><div class="set-title">Lists</div><div class="set-sub">Manage rooms, people and groups</div></div>
+      </div>
+      <div class="set-row" id="rowChats">
+        <span class="set-ico">💬</span>
+        <div class="set-texts"><div class="set-title">Chats</div><div class="set-sub">Export chat (.txt), JSON backup & restore</div></div>
+      </div>
+      <div class="set-row" id="rowAppearance">
+        <span class="set-ico">🎨</span>
+        <div class="set-texts"><div class="set-title">Appearance</div><div class="set-sub">Chat theme, wallpaper, sound</div></div>
+      </div>
+      <div class="set-row" id="rowBroadcasts">
+        <span class="set-ico">📣</span>
+        <div class="set-texts"><div class="set-title">Broadcasts</div><div class="set-sub">Send broadcast across rooms</div></div>
+      </div>
+      <div class="set-row" id="rowNotifications">
+        <span class="set-ico">🔔</span>
+        <div class="set-texts"><div class="set-title">Notifications</div><div class="set-sub">Message tone & sound toggle</div></div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const homeView = document.getElementById("homeView");
+    const homeDrawer = document.getElementById("homeDrawer");
+    const homeMain = document.getElementById("homeMain");
+    const homeFab = document.getElementById("homeFab");
+    const contactBackdrop = document.getElementById("contactBackdrop");
+    const contactList = document.getElementById("contactList");
+    const closeContactSheetBtn = document.getElementById("closeContactSheetBtn");
+    const newContactRoomBtn = document.getElementById("newContactRoomBtn");
+    const roomView = document.getElementById("roomView");
+    const servicesView = document.getElementById("servicesView");
+    const svcBottomNav = document.getElementById("svcBottomNav");
+    const settingsView = document.getElementById("settingsView");
+    const svcTitle = document.getElementById("svcTitle");
+    const svcBody = document.getElementById("svcBody");
+    const svcActionBtn = document.getElementById("svcActionBtn");
+    const threeDotBtn = document.getElementById("threeDotBtn");
+    const dotMenu = document.getElementById("dotMenu");
+    const dotBackdrop = document.getElementById("dotBackdrop");
+    const menuOpenSettings = document.getElementById("menuOpenSettings");
+    const setBackBtn = document.getElementById("setBackBtn");
+    const setAvImg = document.getElementById("setAvImg");
+    const setAvEditBtn = document.getElementById("setAvEditBtn");
+    const setAvFile = document.getElementById("setAvFile");
+    const setProfileBio = document.getElementById("setProfileBio");
+    const setHandleText = document.getElementById("setHandleText");
+    const roomBackBtn = document.getElementById("roomBackBtn");
+    const roomHeaderAv = document.getElementById("roomHeaderAv");
+    const activeRoomTitle = document.getElementById("activeRoomTitle");
+    const roomStatusSub = document.getElementById("roomStatusSub");
+    const roomMuteBtn = document.getElementById("roomMuteBtn");
+    const roomTimerBtn = document.getElementById("roomTimerBtn");
+    const homeCamBtn = document.getElementById("homeCamBtn");
+    const homeOnline = document.getElementById("homeOnline");
+    const bioText = document.getElementById("bioText");
+    const nameInput = document.getElementById("name");
+    const messages = document.getElementById("messages");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const photoInput = document.getElementById("photoInput");
+    const photoBtn = document.getElementById("photoBtn");
+    const micBtn = document.getElementById("micBtn");
+    const pfpImg = document.getElementById("pfpImg");
+    const pfpEditBtn = document.getElementById("pfpEditBtn");
+    const pfpFile = document.getElementById("pfpFile");
+    const galleryWallBtn = document.getElementById("galleryWallBtn");
+    const wallFile = document.getElementById("wallFile");
+    const presetWallBtn = document.getElementById("presetWallBtn");
+    const themeBtn = document.getElementById("themeBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const setSecretPinBtn = document.getElementById("setSecretPinBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const backupJsonBtn = document.getElementById("backupJsonBtn");
+    const restoreFile = document.getElementById("restoreFile");
+    const roomPinBtn = document.getElementById("roomPinBtn");
+    const clearRoomBtn = document.getElementById("clearRoomBtn");
+    const pinText = document.getElementById("pinText");
+    const msgCountEl = document.getElementById("msgCount");
+    const typingEl = document.getElementById("typing");
+    const replyBanner = document.getElementById("replyBanner");
+    const replyText = document.getElementById("replyText");
+    const cancelReply = document.getElementById("cancelReply");
+    const roomSearch = document.getElementById("roomSearch");
+
+    let currentRoom = "General", inRoom = false, activeReply = null, roomHistoryCache = [], soundOn = true, presetIdx = 0, typingTimer, activeServiceTab = "updates", returnToSettings = false, timer24h = false;
+    const unreadCounts = { General:0, Friends:0, Secret:0 };
+    const mutedRooms = new Set(JSON.parse(localStorage.getItem("aks_muted_rooms") || "[]"));
+    const archivedRooms = new Set(JSON.parse(localStorage.getItem("aks_archived_rooms") || "[]"));
+    const starredSet = new Set(JSON.parse(localStorage.getItem("aks_starred") || "[]"));
+    const linkedDevices = JSON.parse(localStorage.getItem("aks_linked_devices") || '[{"name":"Android Termux Host","meta":"Active now • localhost:3000"}]');
+    const statusUpdates = JSON.parse(localStorage.getItem("aks_updates") || '[{"who":"Aki","text":"AKS Messager live on localhost:3000","time":"Just now"}]');
+    const callLogs = JSON.parse(localStorage.getItem("aks_calls") || '[{"who":"General Room","type":"Outgoing voice log","time":"Today"}]');
+    const contacts = [
+      { name:"General", sub:"AKS Messager room • Online", room:"General" },
+      { name:"Friends", sub:"Friends group • Active", room:"Friends" },
+      { name:"Devindu", sub:"Available • Direct room", room:"Devindu" },
+      { name:"Thiwen malli", sub:"Hey there! I am using AKS Messager", room:"Thiwen malli" },
+      { name:"Secret Vault", sub:"PIN protected room", room:"Secret" }
+    ];
+
+    function saveUpdates() { try { localStorage.setItem("aks_updates", JSON.stringify(statusUpdates)); } catch (_) {} }
+    function saveCalls() { try { localStorage.setItem("aks_calls", JSON.stringify(callLogs)); } catch (_) {} }
+    function saveDevices() { try { localStorage.setItem("aks_linked_devices", JSON.stringify(linkedDevices)); } catch (_) {} }
+
+    function openContactSheet() {
+      contactList.innerHTML = "";
+      const allContacts = [...contacts];
+      document.querySelectorAll(".chat-row").forEach(r => {
+        const rm = r.dataset.room;
+        if (!allContacts.some(c => c.room === rm)) allContacts.push({ name:rm, sub:"Chat room", room:rm });
+      });
+      allContacts.forEach(c => {
+        const item = document.createElement("div");
+        item.className = "contact-item";
+        item.innerHTML = `<div class="ring-avatar">${c.name[0].toUpperCase()}</div><div style="flex:1;min-width:0;"><div style="font-size:0.9rem;font-weight:700;">${c.name}</div><div style="font-size:0.74rem;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.sub}</div></div>`;
+        item.onclick = () => { closeContactSheet(); ensureRoomRowExists(c.room, "people"); openChatRoom(c.room); };
+        contactList.appendChild(item);
+      });
+      contactBackdrop.classList.add("open");
+    }
+    function closeContactSheet() { contactBackdrop.classList.remove("open"); }
+    homeFab.addEventListener("click", openContactSheet);
+    closeContactSheetBtn.addEventListener("click", closeContactSheet);
+    contactBackdrop.addEventListener("click", closeContactSheet);
+    newContactRoomBtn.addEventListener("click", () => { closeContactSheet(); createCustomRoom("people"); });
+
+    function refreshArchiveState() {
+      document.querySelectorAll(".chat-row").forEach(row => {
+        const r = row.dataset.room;
+        row.style.display = archivedRooms.has(r) ? "none" : "flex";
+      });
+      document.getElementById("homeArchCount").textContent = archivedRooms.size ? `${archivedRooms.size} ARCH` : "PIN";
+    }
+    refreshArchiveState();
+
+    document.querySelectorAll(".mini-act-btn[data-arch]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const r = btn.dataset.arch;
+        if (archivedRooms.has(r)) archivedRooms.delete(r); else archivedRooms.add(r);
+        localStorage.setItem("aks_archived_rooms", JSON.stringify([...archivedRooms]));
+        refreshArchiveState();
+      });
+    });
+
+    function closeDotMenu() { dotMenu.classList.remove("open"); dotBackdrop.classList.remove("open"); }
+    function openDotMenu() { dotMenu.classList.add("open"); dotBackdrop.classList.add("open"); }
+    threeDotBtn.addEventListener("click", e => { e.stopPropagation(); dotMenu.classList.contains("open") ? closeDotMenu() : openDotMenu(); });
+    dotBackdrop.addEventListener("click", closeDotMenu);
+
+    function switchView(targetView) {
+      closeDotMenu();
+      closeContactSheet();
+      [homeView, roomView, servicesView, settingsView].forEach(v => v.classList.remove("active"));
+      targetView.classList.add("active");
+      inRoom = targetView === roomView;
+    }
+
+    function setDrawerOpen(open) { homeDrawer.classList.toggle("open", open); }
+
+    let touchStartX = 0, touchStartY = 0;
+    homeView.addEventListener("touchstart", e => {
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    }, { passive:true });
+    homeView.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+      if (touchStartX < 180 && dx > 55 && dy < 70) setDrawerOpen(true);
+      else if (homeDrawer.classList.contains("open") && dx < -45) setDrawerOpen(false);
+    }, { passive:true });
+
+    homeMain.addEventListener("click", () => { if (homeDrawer.classList.contains("open")) setDrawerOpen(false); });
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => setDrawerOpen(false));
+    document.getElementById("drawerOpenSettings").addEventListener("click", () => { setDrawerOpen(false); openSettingsPage(); });
+    document.getElementById("drawerArchBtn").addEventListener("click", () => { setDrawerOpen(false); openChatRoom("Secret"); });
+
+    /* WHATSAPP-LIKE SETTINGS SUB-SCREENS */
+    function openSettingsSub(section) {
+      returnToSettings = true;
+      svcBottomNav.style.display = "none";
+      if (section === "subscriptions") {
+        svcTitle.textContent = "Subscriptions";
+        svcActionBtn.textContent = "Refresh";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">AKS Messager Studio Plan</div>
+          <div class="svc-row"><span>Local Socket.io Real-Time Rooms</span><strong>Active</strong></div>
+          <div class="svc-row"><span>Custom Wallpapers & Themes</span><strong>Unlocked</strong></div>
+          <div class="svc-row"><span>Secret PIN Vault & Export</span><strong>Enabled</strong></div>
+        </div>`;
+      } else if (section === "linked") {
+        svcTitle.textContent = "Linked devices";
+        svcActionBtn.textContent = "+ Link Device";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Device Status</div>
+          <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:8px;">Link another browser or phone on your network to test AKS Messager.</div>
+          ${linkedDevices.map((d, idx) => `<div class="svc-row"><div><strong>${d.name}</strong><div style="font-size:0.72rem;color:#94a3b8;">${d.meta}</div></div><button type="button" class="svc-subbtn" onclick="removeLinkedDevice(${idx})">Log out</button></div>`).join("")}
+        </div>`;
+      } else if (section === "account") {
+        svcTitle.textContent = "Account";
+        svcActionBtn.textContent = "Edit Name";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Profile & Security</div>
+          <div class="svc-row"><div><strong>Display Name</strong><div style="font-size:0.76rem;color:#94a3b8;">${nameInput.value}</div></div><button type="button" class="svc-subbtn" onclick="editDisplayName()">Change</button></div>
+          <div class="svc-row"><div><strong>About / Bio</strong><div style="font-size:0.76rem;color:#94a3b8;">${bioText.textContent}</div></div><button type="button" class="svc-subbtn" onclick="editBioFlow()">Edit</button></div>
+          <div class="svc-row"><div><strong>Username Handle</strong><div style="font-size:0.76rem;color:#94a3b8;">${setHandleText.textContent}</div></div><button type="button" class="svc-subbtn" onclick="editHandleFlow()">Edit</button></div>
+          <div class="svc-row"><div><strong>Secret Room PIN</strong><div style="font-size:0.76rem;color:#94a3b8;">Current PIN: ${getSecretPin()}</div></div><button type="button" class="svc-subbtn" onclick="changeSecretPin()">Set PIN</button></div>
+        </div>`;
+      } else if (section === "privacy") {
+        svcTitle.textContent = "Privacy";
+        svcActionBtn.textContent = "Set PIN";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Chats & Secret Lock</div>
+          <div class="svc-row"><div><strong>Secret Room PIN Lock</strong><div style="font-size:0.74rem;color:#94a3b8;">Protects Archived (Secret) room</div></div><button type="button" class="svc-subbtn" onclick="changeSecretPin()">PIN: ${getSecretPin()}</button></div>
+          <div class="svc-row"><div><strong>Default Disappearing Timer</strong><div style="font-size:0.74rem;color:#94a3b8;">24-hour room timer indicator</div></div><button type="button" class="svc-subbtn" onclick="toggleTimer24h()">${timer24h ? "24 hours" : "Off"}</button></div>
+          <div class="svc-row"><div><strong>Archived Chats</strong><div style="font-size:0.74rem;color:#94a3b8;">${archivedRooms.size} rooms archived</div></div><button type="button" class="svc-subbtn" onclick="unarchiveAllRooms()">Unarchive All</button></div>
+        </div>`;
+      } else if (section === "lists") {
+        svcTitle.textContent = "Lists";
+        svcActionBtn.textContent = "+ New List";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Your Chat Lists & Rooms</div>
+          ${contacts.map(c => `<div class="svc-row"><div><strong>${c.name}</strong><div style="font-size:0.72rem;color:#94a3b8;">${c.sub}</div></div><button type="button" class="svc-btn" onclick="openChatRoom('${c.room}')">Open</button></div>`).join("")}
+        </div>`;
+      } else if (section === "chats") {
+        svcTitle.textContent = "Chats";
+        svcActionBtn.textContent = "Export .txt";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Chat History & Backup</div>
+          <div class="svc-row"><div><strong>Export current room</strong><div style="font-size:0.72rem;color:#94a3b8;">Download .txt transcript (${currentRoom})</div></div><button type="button" class="svc-subbtn" onclick="exportBtn.click()">Export</button></div>
+          <div class="svc-row"><div><strong>JSON Backup</strong><div style="font-size:0.72rem;color:#94a3b8;">Save profile, PIN, starred & history</div></div><button type="button" class="svc-subbtn" onclick="backupJsonBtn.click()">Backup</button></div>
+          <div class="svc-row"><div><strong>Restore JSON</strong><div style="font-size:0.72rem;color:#94a3b8;">Import backup file</div></div><button type="button" class="svc-subbtn" onclick="restoreFile.click()">Restore</button></div>
+        </div>`;
+      } else if (section === "appearance") {
+        svcTitle.textContent = "Appearance";
+        svcActionBtn.textContent = "Theme";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Theme & Wallpaper</div>
+          <div class="svc-row"><div><strong>Color Theme</strong><div style="font-size:0.72rem;color:#94a3b8;">${document.body.classList.contains("light") ? "Light mode" : "Dark mode"}</div></div><button type="button" class="svc-subbtn" onclick="themeBtn.click();openSettingsSub('appearance')">Toggle</button></div>
+          <div class="svc-row"><div><strong>Preset Doodle / Gradient</strong><div style="font-size:0.72rem;color:#94a3b8;">Cycle chat room background</div></div><button type="button" class="svc-subbtn" onclick="presetWallBtn.click()">Next Preset</button></div>
+          <div class="svc-row"><div><strong>Gallery Wallpaper</strong><div style="font-size:0.72rem;color:#94a3b8;">Pick photo from device</div></div><button type="button" class="svc-subbtn" onclick="wallFile.click()">Choose</button></div>
+        </div>`;
+      } else if (section === "broadcasts") {
+        svcTitle.textContent = "Broadcasts";
+        svcActionBtn.textContent = "📣 Send";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Broadcast Lists</div>
+          <div class="svc-row"><div><strong>All Active Rooms</strong><div style="font-size:0.72rem;color:#94a3b8;">General & Friends</div></div><button type="button" class="svc-btn" onclick="sendBroadcastPrompt()">Broadcast</button></div>
+        </div>`;
+      } else if (section === "notifications") {
+        svcTitle.textContent = "Notifications";
+        svcActionBtn.textContent = soundOn ? "Mute All" : "Unmute";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Message Alerts</div>
+          <div class="svc-row"><div><strong>Conversation Tones</strong><div style="font-size:0.72rem;color:#94a3b8;">Incoming message ping sound</div></div><button type="button" class="svc-subbtn" onclick="soundBtn.click();openSettingsSub('notifications')">${soundOn ? "ON" : "OFF"}</button></div>
+          <div class="svc-row"><div><strong>Muted Rooms</strong><div style="font-size:0.72rem;color:#94a3b8;">${mutedRooms.size ? [...mutedRooms].join(", ") : "None"}</div></div><button type="button" class="svc-subbtn" onclick="mutedRooms.clear();localStorage.removeItem('aks_muted_rooms');openSettingsSub('notifications')">Clear Mutes</button></div>
+        </div>`;
+      }
+      switchView(servicesView);
+    }
+
+    svcActionBtn.addEventListener("click", () => {
+      const t = svcTitle.textContent;
+      if (t === "Subscriptions") { alert("AKS Messager local studio is up to date."); }
+      else if (t === "Linked devices") {
+        const label = prompt("Enter linked device name:", "Chrome Desktop / Second Phone");
+        if (label && label.trim()) { linkedDevices.push({ name:label.trim(), meta:"Linked just now • localhost:3000" }); saveDevices(); openSettingsSub("linked"); }
+      }
+      else if (t === "Account") { editDisplayName(); openSettingsSub("account"); }
+      else if (t === "Privacy") { changeSecretPin(); openSettingsSub("privacy"); }
+      else if (t === "Lists") { createCustomRoom("groups"); }
+      else if (t === "Chats") { exportBtn.click(); }
+      else if (t === "Appearance") { themeBtn.click(); openSettingsSub("appearance"); }
+      else if (t === "Broadcasts") { sendBroadcastPrompt(); }
+      else if (t === "Notifications") { soundBtn.click(); openSettingsSub("notifications"); }
+      else if (activeServiceTab === "updates") {
+        const txt = prompt("Post a status update:");
+        if (txt && txt.trim()) {
+          statusUpdates.unshift({ who:nameInput.value.trim() || "Aki", text:txt.trim(), time:new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }) });
+          saveUpdates(); renderServiceView("updates");
+        }
+      } else if (activeServiceTab === "communities") { sendBroadcastPrompt(); }
+      else {
+        const who = prompt("Call room/person name:", currentRoom);
+        if (who && who.trim()) {
+          callLogs.unshift({ who:who.trim(), type:"Outgoing voice call", time:new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }) });
+          saveCalls(); renderServiceView("calls");
+        }
+      }
+    });
+
+    function removeLinkedDevice(idx) {
+      linkedDevices.splice(idx, 1);
+      saveDevices();
+      openSettingsSub("linked");
+    }
+    function editDisplayName() {
+      const nn = prompt("Display name:", nameInput.value);
+      if (nn && nn.trim()) { nameInput.value = nn.trim(); syncName(); }
+    }
+    function toggleTimer24h() {
+      timer24h = !timer24h;
+      roomTimerBtn.style.color = timer24h ? "var(--accent)" : "";
+      openSettingsSub("privacy");
+    }
+    function unarchiveAllRooms() {
+      archivedRooms.clear();
+      localStorage.removeItem("aks_archived_rooms");
+      refreshArchiveState();
+      openSettingsSub("privacy");
+    }
+
+    document.getElementById("rowSubscriptions").addEventListener("click", () => openSettingsSub("subscriptions"));
+    document.getElementById("rowLinked").addEventListener("click", () => openSettingsSub("linked"));
+    document.getElementById("rowAccount").addEventListener("click", () => openSettingsSub("account"));
+    document.getElementById("rowPrivacy").addEventListener("click", () => openSettingsSub("privacy"));
+    document.getElementById("rowLists").addEventListener("click", () => openSettingsSub("lists"));
+    document.getElementById("rowChats").addEventListener("click", () => openSettingsSub("chats"));
+    document.getElementById("rowAppearance").addEventListener("click", () => openSettingsSub("appearance"));
+    document.getElementById("rowBroadcasts").addEventListener("click", () => openSettingsSub("broadcasts"));
+    document.getElementById("rowNotifications").addEventListener("click", () => openSettingsSub("notifications"));
+
+    function renderServiceView(tab) {
+      returnToSettings = false;
+      svcBottomNav.style.display = "flex";
+      activeServiceTab = tab;
+      document.querySelectorAll("#servicesView .b-tab").forEach(b => b.classList.toggle("active", b.dataset.bnav === tab));
+      if (tab === "updates") {
+        svcTitle.textContent = "Updates & Status";
+        svcActionBtn.textContent = "+ Status";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">My Status & Channels</div>${statusUpdates.map(u => `<div class="svc-row"><div><strong>${u.who}</strong>: ${u.text}</div><span style="font-size:0.7rem;color:#94a3b8;">${u.time}</span></div>`).join("")}</div>`;
+      } else if (tab === "communities") {
+        svcTitle.textContent = "Communities & Broadcast";
+        svcActionBtn.textContent = "📣 Broadcast";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">AKS Community Rooms</div>
+          <div class="svc-row"><span>General Room</span><button type="button" class="svc-btn" onclick="openChatRoom('General')">Open</button></div>
+          <div class="svc-row"><span>Friends Group</span><button type="button" class="svc-btn" onclick="openChatRoom('Friends')">Open</button></div>
+          <div class="svc-row"><span>Archived (Secret)</span><button type="button" class="svc-btn" onclick="openChatRoom('Secret')">Unlock</button></div>
+        </div>`;
+      } else {
+        svcTitle.textContent = "Calls";
+        svcActionBtn.textContent = "📞 New Call";
+        svcBody.innerHTML = `<div class="svc-card"><div class="svc-title">Recent Call Activity</div>${callLogs.map(c => `<div class="svc-row"><div><strong>${c.who}</strong> • ${c.type}</div><span style="font-size:0.7rem;color:#94a3b8;">${c.time}</span></div>`).join("")}</div>`;
+      }
+      switchView(servicesView);
+    }
+
+    document.getElementById("roomVoiceCallBtn").addEventListener("click", () => {
+      callLogs.unshift({ who:currentRoom, type:"Room voice call", time:new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }) });
+      saveCalls();
+      alert(`Started call log for ${currentRoom}`);
+    });
+
+    roomMuteBtn.addEventListener("click", () => {
+      if (mutedRooms.has(currentRoom)) mutedRooms.delete(currentRoom); else mutedRooms.add(currentRoom);
+      localStorage.setItem("aks_muted_rooms", JSON.stringify([...mutedRooms]));
+      updateRoomMuteIcon();
+    });
+    function updateRoomMuteIcon() { roomMuteBtn.textContent = mutedRooms.has(currentRoom) ? "🔇" : "🔔"; }
+
+    roomTimerBtn.addEventListener("click", () => {
+      timer24h = !timer24h;
+      roomTimerBtn.style.color = timer24h ? "var(--accent)" : "";
+      alert(timer24h ? "Disappearing timer: 24h indicator ON" : "Disappearing timer: OFF");
+    });
+
+    function sendBroadcastPrompt() {
+      const bText = prompt("Broadcast message to General & Friends:");
+      if (!bText || !bText.trim()) return;
+      ["General", "Friends"].forEach(r => {
+        socket.emit("join room", r);
+        socket.emit("chat message", { user:nameInput.value.trim() || "Aki", text:`[Broadcast] ${bText.trim()}` });
+      });
+      socket.emit("join room", currentRoom);
+    }
+
+    svcBackBtn.addEventListener("click", () => switchView(returnToSettings ? settingsView : homeView));
+
+    function openSettingsPage() { syncAvatars(pfpImg.src); switchView(settingsView); }
+    menuOpenSettings.addEventListener("click", openSettingsPage);
+    setBackBtn.addEventListener("click", () => switchView(homeView));
+
+    const savedBio = localStorage.getItem("aks_bio") || "..... Aki • BOY 🤍";
+    const savedHandle = localStorage.getItem("aks_handle") || "@Aki472";
+    bioText.textContent = savedBio;
+    setProfileBio.textContent = `${savedBio} ▾`;
+    setHandleText.textContent = savedHandle;
+
+    function editBioFlow() {
+      const nb = prompt("Edit bio / status:", bioText.textContent);
+      if (nb && nb.trim()) {
+        const clean = nb.trim(); bioText.textContent = clean; setProfileBio.textContent = `${clean} ▾`; localStorage.setItem("aks_bio", clean);
+      }
+    }
+    function editHandleFlow() {
+      const nh = prompt("Edit @handle:", setHandleText.textContent);
+      if (nh && nh.trim()) {
+        const clean = nh.trim().startsWith("@") ? nh.trim() : "@" + nh.trim(); setHandleText.textContent = clean; localStorage.setItem("aks_handle", clean);
+      }
+    }
+    setProfileBio.addEventListener("click", editBioFlow);
+    bioText.addEventListener("click", editBioFlow);
+    setHandleText.addEventListener("click", editHandleFlow);
+
+    function getSecretPin() { return localStorage.getItem("aks_secret_pin") || "1234"; }
+    function changeSecretPin() {
+      const next = prompt("Set new 4-digit Secret Room PIN:", getSecretPin());
+      if (next && next.trim()) { localStorage.setItem("aks_secret_pin", next.trim()); alert("Secret PIN updated!"); }
+    }
+    setSecretPinBtn.addEventListener("click", changeSecretPin);
+
+    function unlockSecretIfNeeded(roomName) {
+      if (roomName !== "Secret") return true;
+      const entered = prompt("Enter Secret Room PIN:");
+      if (entered === getSecretPin()) return true;
+      alert("Wrong PIN!");
+      return false;
+    }
+
+    function openChatRoom(roomName) {
+      const target = roomName || currentRoom || "General";
+      if (!unlockSecretIfNeeded(target)) return;
+      setDrawerOpen(false);
+      currentRoom = target;
+      activeRoomTitle.textContent = target === "Secret" ? "Archived (Secret)" : target;
+      roomHeaderAv.textContent = target === "Secret" ? "🔒" : target[0].toUpperCase();
+      roomStatusSub.textContent = mutedRooms.has(currentRoom) ? "muted • AKS Messager" : "online • AKS Messager";
+      updateRoomMuteIcon();
+      switchView(roomView);
+      unreadCounts[currentRoom] = 0;
+      const hb = document.getElementById("hbadge-" + currentRoom);
+      if (hb) hb.style.display = "none";
+      socket.emit("join room", currentRoom);
+      applyWall();
+    }
+
+    roomBackBtn.addEventListener("click", () => switchView(homeView));
+    homeOnline.addEventListener("click", () => openChatRoom("General"));
+    homeCamBtn.addEventListener("click", () => { openChatRoom("General"); photoInput.click(); });
+
+    document.querySelectorAll(".chat-row").forEach(row => {
+      row.addEventListener("click", () => { if (!homeDrawer.classList.contains("open")) openChatRoom(row.dataset.room); });
+    });
+    document.getElementById("homeArchived").addEventListener("click", () => {
+      if (!homeDrawer.classList.contains("open")) openChatRoom("Secret");
+    });
+
+    document.getElementById("homeSearch").addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll(".chat-row").forEach(r => {
+        if (archivedRooms.has(r.dataset.room)) { r.style.display = "none"; return; }
+        r.style.display = r.querySelector(".chat-title").textContent.toLowerCase().includes(q) ? "flex" : "none";
+      });
+    });
+
+    document.querySelectorAll(".f-pill[data-hfilter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".f-pill[data-hfilter]").forEach(b => b.classList.toggle("active", b === btn));
+        const f = btn.dataset.hfilter;
+        document.querySelectorAll(".chat-row").forEach(r => {
+          if (archivedRooms.has(r.dataset.room)) { r.style.display = "none"; return; }
+          const ok = f === "all" || f === "starred" || (f === "unread" && (unreadCounts[r.dataset.room] || 0) > 0) || f === r.dataset.kind;
+          r.style.display = ok ? "flex" : "none";
+        });
+      });
+    });
+
+    function ensureRoomRowExists(rName, kind = "groups") {
+      if (document.querySelector(`.chat-row[data-room="${rName}"]`)) return;
+      const hRow = document.createElement("div");
+      hRow.className = "chat-row"; hRow.dataset.room = rName; hRow.dataset.kind = kind;
+      hRow.innerHTML = `<div class="ring-avatar">${rName[0].toUpperCase()}</div><div class="chat-main"><div class="chat-line-1"><span class="chat-title">${rName}</span><span class="chat-time">Now</span></div><div class="chat-line-2"><span class="chat-preview" id="hprev-${rName}">Tap room to open chat</span><button type="button" class="mini-act-btn" data-arch="${rName}">Arch</button><span class="badge-num" id="hbadge-${rName}" style="display:none;">0</span></div></div>`;
+      hRow.addEventListener("click", () => { if (!homeDrawer.classList.contains("open")) openChatRoom(rName); });
+      hRow.querySelector("[data-arch]").addEventListener("click", e => {
+        e.stopPropagation();
+        if (archivedRooms.has(rName)) archivedRooms.delete(rName); else archivedRooms.add(rName);
+        localStorage.setItem("aks_archived_rooms", JSON.stringify([...archivedRooms]));
+        refreshArchiveState();
+      });
+      document.getElementById("homeThreads").appendChild(hRow);
+    }
+
+    function createCustomRoom(defaultKind) {
+      const n = prompt(defaultKind === "people" ? "New chat / contact name:" : "New group/room name:");
+      if (!n || !n.trim()) return;
+      const rName = n.trim();
+      ensureRoomRowExists(rName, defaultKind || "groups");
+      openChatRoom(rName);
+    }
+
+    document.getElementById("homeAddPill").addEventListener("click", () => createCustomRoom("groups"));
+    document.getElementById("menuNewGroup").addEventListener("click", () => { closeDotMenu(); createCustomRoom("groups"); });
+    document.getElementById("menuNewCommunity").addEventListener("click", () => { closeDotMenu(); renderServiceView("communities"); });
+    document.getElementById("menuBroadcast").addEventListener("click", () => { closeDotMenu(); sendBroadcastPrompt(); });
+    document.getElementById("menuLinked").addEventListener("click", () => { closeDotMenu(); openSettingsSub("linked"); });
+    document.getElementById("menuStarred").addEventListener("click", () => { closeDotMenu(); openChatRoom(currentRoom); });
+    document.getElementById("menuReadAll").addEventListener("click", () => {
+      closeDotMenu();
+      Object.keys(unreadCounts).forEach(k => { unreadCounts[k] = 0; const hb = document.getElementById("hbadge-" + k); if (hb) hb.style.display = "none"; });
+    });
+
+    document.getElementById("setSearchBtn").addEventListener("click", () => { switchView(homeView); document.getElementById("homeSearch").focus(); });
+    document.getElementById("setQrBtn").addEventListener("click", () => openSettingsSub("linked"));
+
+    document.querySelectorAll(".b-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        const nav = tab.dataset.bnav;
+        if (nav === "chats") switchView(homeView);
+        else renderServiceView(nav);
+      });
+    });
+
+    document.getElementById("pollToolBtn").addEventListener("click", () => {
+      const q = prompt("Poll question:");
+      if (!q || !q.trim()) return;
+      socket.emit("chat message", { user:nameInput.value.trim() || "Aki", text:`📊 Poll: ${q.trim()} [ 👍 Yes / ❤️ No ]` });
+    });
+    document.getElementById("locToolBtn").addEventListener("click", () => {
+      const place = prompt("Location label:", "Homagama, Sri Lanka");
+      if (!place || !place.trim()) return;
+      socket.emit("chat message", { user:nameInput.value.trim() || "Aki", text:`📍 Location: ${place.trim()}` });
+    });
+
+    backupJsonBtn.addEventListener("click", () => {
+      const payload = {
+        name: nameInput.value, bio: bioText.textContent, handle: setHandleText.textContent,
+        pin: getSecretPin(), starred: [...starredSet], updates: statusUpdates, calls: callLogs, roomHistory: roomHistoryCache
+      };
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" }));
+      a.download = `aks-backup-${currentRoom.toLowerCase()}.json`;
+      a.click();
+    });
+    restoreFile.addEventListener("change", () => {
+      const f = restoreFile.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.name) { nameInput.value = d.name; syncName(); }
+          if (d.pin) localStorage.setItem("aks_secret_pin", String(d.pin));
+          if (Array.isArray(d.starred)) { starredSet.clear(); d.starred.forEach(x => starredSet.add(x)); localStorage.setItem("aks_starred", JSON.stringify([...starredSet])); }
+          alert("Backup restored!");
+        } catch (_) { alert("Invalid backup JSON"); }
+      };
+      r.readAsText(f);
+    });
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("liveTime").textContent = now.toLocaleTimeString([], { hour12:false });
+      document.getElementById("liveDate").textContent = now.toLocaleDateString([], { weekday:"long", day:"2-digit", month:"short", year:"numeric" });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    const savedName = localStorage.getItem("aks_name");
+    if (savedName) nameInput.value = savedName;
+    function syncName() {
+      const clean = nameInput.value.trim() || "Aki";
+      localStorage.setItem("aks_name", clean);
+      socket.emit("set user", clean);
+    }
+    socket.on("connect", syncName);
+    nameInput.addEventListener("input", syncName);
+
+    const fallbackSvg = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#1f2c34"/><circle cx="60" cy="45" r="22" fill="#00a884"/><path d="M22 106c5-20 22-30 38-30s33 10 38 30" fill="#00a884"/></svg>');
+    function syncAvatars(src) { pfpImg.src = src; setAvImg.src = src; }
+    syncAvatars(localStorage.getItem("aks_pfp") || fallbackSvg);
+
+    function handleAvatarPick(fileInput) {
+      const f = fileInput.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { syncAvatars(r.result); try { localStorage.setItem("aks_pfp", r.result); } catch (_) {} };
+      r.readAsDataURL(f);
+    }
+    pfpEditBtn.addEventListener("click", () => pfpFile.click());
+    pfpFile.addEventListener("change", () => handleAvatarPick(pfpFile));
+    setAvEditBtn.addEventListener("click", () => setAvFile.click());
+    setAvFile.addEventListener("change", () => handleAvatarPick(setAvFile));
+
+    const doodleSvg = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><g fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1.4"><circle cx="32" cy="34" r="10"/><path d="M72 24l12 10-12 10z"/><rect x="112" y="22" width="18" height="18" rx="4"/><path d="M24 86q14-14 28 0t28 0"/><circle cx="118" cy="88" r="12"/><path d="M36 128h24M48 116v24"/><path d="M104 122c12-10 24 10 36 0"/></g></svg>');
+    const presets = [
+      `url("${doodleSvg}")`,
+      "linear-gradient(135deg, #0b141a 0%, #102a27 55%, #0b141a 100%)",
+      "linear-gradient(135deg, #111b21 0%, #1c2833 50%, #0b141a 100%)"
+    ];
+    let customWall = localStorage.getItem("aks_custom_wall") || localStorage.getItem("aks_wall") || "";
+    function applyWall() {
+      if (customWall) {
+        messages.style.backgroundImage = `linear-gradient(rgba(11,20,26,0.38),rgba(11,20,26,0.38)),url("${customWall}")`;
+        messages.style.backgroundSize = "cover";
+        messages.style.backgroundRepeat = "no-repeat";
+      } else {
+        const idx = presetIdx % presets.length;
+        messages.style.backgroundImage = presets[idx];
+        messages.style.backgroundSize = idx === 0 ? "160px 160px" : "cover";
+        messages.style.backgroundRepeat = idx === 0 ? "repeat" : "no-repeat";
+      }
+    }
+    applyWall();
+    galleryWallBtn.addEventListener("click", () => wallFile.click());
+    wallFile.addEventListener("change", () => {
+      const f = wallFile.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { customWall = r.result; try { localStorage.setItem("aks_custom_wall", customWall); } catch (_) {} applyWall(); };
+      r.readAsDataURL(f);
+    });
+    presetWallBtn.addEventListener("click", () => { customWall = ""; localStorage.removeItem("aks_custom_wall"); presetIdx++; applyWall(); });
+
+    if (localStorage.getItem("aks_theme") === "light") document.body.classList.add("light");
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      localStorage.setItem("aks_theme", document.body.classList.contains("light") ? "light" : "dark");
+    });
+    soundBtn.addEventListener("click", () => { soundOn = !soundOn; soundBtn.textContent = soundOn ? "🔔 Sound: ON" : "🔕 Sound: OFF"; });
+
+    function playPing() {
+      if (!soundOn || mutedRooms.has(currentRoom)) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.frequency.value = 760;
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.07);
+      } catch (_) {}
+    }
+
+    function renderReactions(box, msgId, reactions) {
+      box.innerHTML = "";
+      ["❤️","👍"].forEach(em => {
+        const c = (reactions && reactions[em]) || 0;
+        const b = document.createElement("button"); b.type = "button"; b.className = "react-btn";
+        b.textContent = c > 0 ? `${em} ${c}` : em;
+        b.onclick = () => socket.emit("react message", { msgId, emoji:em });
+        box.appendChild(b);
+      });
+    }
+
+    function renderMessage(data) {
+      const isMine = data.user === nameInput.value.trim();
+      const div = document.createElement("div"); div.className = "msg" + (isMine ? " mine" : ""); div.dataset.id = data.id;
+      const meta = document.createElement("div"); meta.className = "meta";
+      meta.innerHTML = `<span><strong>${data.user}</strong> • ${data.time || ""}</span>`;
+      const act = document.createElement("div"); act.style.cssText = "display:flex;align-items:center;gap:4px;";
+
+      const rep = document.createElement("button"); rep.type = "button"; rep.className = "react-btn"; rep.textContent = "↩";
+      rep.onclick = () => {
+        activeReply = { user:data.user, text:data.text || "Media" };
+        replyText.textContent = `Replying to ${data.user}: ${activeReply.text}`;
+        replyBanner.style.display = "flex";
+      };
+
+      const fwd = document.createElement("button"); fwd.type = "button"; fwd.className = "react-btn"; fwd.textContent = "📤";
+      fwd.onclick = () => {
+        const targetR = prompt("Forward to room (General / Friends / Secret):", currentRoom === "General" ? "Friends" : "General");
+        if (targetR && targetR.trim()) {
+          const dest = targetR.trim();
+          socket.emit("join room", dest);
+          socket.emit("chat message", { user:nameInput.value.trim() || "Aki", text:`[Fwd] ${data.text || "Media"}`, image:data.image || "" });
+          socket.emit("join room", currentRoom);
+          alert(`Forwarded to ${dest}`);
+        }
+      };
+
+      const infoBtn = document.createElement("button"); infoBtn.type = "button"; infoBtn.className = "react-btn"; infoBtn.textContent = "ℹ️";
+      infoBtn.onclick = () => alert(`Sender: ${data.user}\nRoom: ${currentRoom}\nTime: ${data.time || "Now"}\nStarred: ${starredSet.has(data.id) ? "Yes" : "No"}`);
+
+      const cp = document.createElement("button"); cp.type = "button"; cp.className = "react-btn"; cp.textContent = "📋";
+      cp.onclick = () => { if (navigator.clipboard && data.text) navigator.clipboard.writeText(data.text).catch(() => {}); };
+
+      const star = document.createElement("button"); star.type = "button"; star.className = "react-btn";
+      star.textContent = starredSet.has(data.id) ? "★" : "☆";
+      star.onclick = () => {
+        if (starredSet.has(data.id)) starredSet.delete(data.id); else starredSet.add(data.id);
+        localStorage.setItem("aks_starred", JSON.stringify([...starredSet]));
+        star.textContent = starredSet.has(data.id) ? "★" : "☆";
+      };
+
+      act.appendChild(rep); act.appendChild(fwd); act.appendChild(infoBtn); act.appendChild(cp); act.appendChild(star);
+      if (isMine) {
+        const edt = document.createElement("button"); edt.type = "button"; edt.className = "react-btn"; edt.textContent = "✏️";
+        edt.onclick = () => {
+          const curBody = div.querySelector(".msg-body");
+          const updated = prompt("Edit message:", curBody ? curBody.textContent : "");
+          if (updated && updated.trim() && curBody) curBody.textContent = `${updated.trim()} (edited)`;
+        };
+        act.appendChild(edt);
+
+        const tick = document.createElement("span"); tick.className = "tick"; tick.textContent = "✓✓"; act.appendChild(tick);
+        const del = document.createElement("button"); del.type = "button"; del.className = "del-btn"; del.textContent = "×";
+        del.onclick = () => {
+          const mode = prompt("Delete type: 'all' for everyone or 'me' for me only", "all");
+          if (mode === "me") div.remove();
+          else if (mode !== null) socket.emit("delete message", data.id);
+        };
+        act.appendChild(del);
+      }
+      meta.appendChild(act); div.appendChild(meta);
+      if (data.replyTo) {
+        const rq = document.createElement("div");
+        rq.style.cssText = "font-size:0.7rem;opacity:0.8;border-left:2px solid var(--accent);padding-left:6px;margin-bottom:4px;";
+        rq.textContent = `${data.replyTo.user}: ${data.replyTo.text}`;
+        div.appendChild(rq);
+      }
+      const body = document.createElement("div"); body.className = "msg-body"; body.textContent = data.text || ""; div.appendChild(body);
+      if (data.image) { const img = document.createElement("img"); img.className = "msg-img"; img.src = data.image; div.appendChild(img); }
+      if (data.audio) { const aud = document.createElement("audio"); aud.className = "msg-audio"; aud.controls = true; aud.src = data.audio; div.appendChild(aud); }
+      const rx = document.createElement("div"); rx.className = "reactions"; renderReactions(rx, data.id, data.reactions); div.appendChild(rx);
+      messages.appendChild(div); messages.scrollTop = messages.scrollHeight;
+    }
+
+    roomSearch.addEventListener("input", () => {
+      const q = roomSearch.value.trim().toLowerCase();
+      messages.querySelectorAll(".msg").forEach(m => {
+        const txt = (m.querySelector(".msg-body")?.textContent || "").toLowerCase();
+        const hit = Boolean(q && txt.includes(q));
+        m.classList.toggle("match", hit);
+        m.style.opacity = (!q || hit) ? "1" : "0.45";
+      });
+    });
+
+    input.addEventListener("click", () => input.focus());
+    input.addEventListener("touchend", () => { setTimeout(() => input.focus(), 50); }, { passive:true });
+    cancelReply.addEventListener("click", () => { activeReply = null; replyBanner.style.display = "none"; });
+    photoBtn.addEventListener("click", () => photoInput.click());
+    photoInput.addEventListener("change", () => {
+      const f = photoInput.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        socket.emit("chat message", { user:nameInput.value.trim(), text:input.value.trim(), image:r.result, replyTo:activeReply });
+        activeReply = null; replyBanner.style.display = "none"; input.value = ""; photoInput.value = "";
+      };
+      r.readAsDataURL(f);
+    });
+
+    let recorder = null, chunks = [];
+    micBtn.addEventListener("click", async () => {
+      if (recorder && recorder.state === "recording") { recorder.stop(); micBtn.textContent = "🎤"; return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+        chunks = []; recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const r = new FileReader();
+          r.onload = () => socket.emit("chat message", { user:nameInput.value.trim(), text:"", audio:r.result, replyTo:activeReply });
+          r.readAsDataURL(new Blob(chunks, { type:"audio/webm" }));
+        };
+        recorder.start(); micBtn.textContent = "⏹";
+      } catch (_) {}
+    });
+
+    document.querySelectorAll(".emoji-bar > button:not(#pollToolBtn):not(#locToolBtn):not(#clearRoomBtn)").forEach(b => b.addEventListener("click", () => { input.value += b.textContent; input.focus(); }));
+    document.getElementById("emojiInsertBtn").addEventListener("click", () => { input.value += "😊"; input.focus(); });
+
+    input.addEventListener("input", () => {
+      socket.emit("typing", nameInput.value.trim());
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => socket.emit("stop typing"), 1200);
+    });
+    socket.on("typing", u => { typingEl.textContent = `${u} is typing...`; });
+    socket.on("stop typing", () => { typingEl.textContent = ""; });
+
+    form.addEventListener("submit", e => {
+      e.preventDefault(); if (!input.value.trim()) return;
+      socket.emit("chat message", { user:nameInput.value.trim() || "Aki", text:input.value.trim(), replyTo:activeReply });
+      socket.emit("stop typing"); activeReply = null; replyBanner.style.display = "none"; input.value = ""; input.focus();
+    });
+
+    socket.on("online count", c => {
+      homeOnline.textContent = `${c} online`;
+      if (!mutedRooms.has(currentRoom)) roomStatusSub.textContent = `${c} online • AKS Messager`;
+    });
+
+    socket.on("chat history", ({ room, messages:hist, pin }) => {
+      if (room !== currentRoom) return;
+      roomHistoryCache = hist || [];
+      msgCountEl.textContent = `${roomHistoryCache.length} msgs`;
+      pinText.textContent = `📌 ${pin || "Welcome to AKS Messager!"}`;
+      messages.innerHTML = `<div class="sys-pill">🔒 Messages in ${room} are synced live on AKS Messager${timer24h ? " • 24h timer ON" : ""}</div>`;
+      roomHistoryCache.forEach(renderMessage);
+    });
+
+    socket.on("chat message", msg => {
+      playPing();
+      const hp = document.getElementById("hprev-" + msg.room);
+      if (hp) hp.textContent = `${msg.user}: ${msg.text || "Media"}`;
+      if (msg.room === currentRoom && inRoom) {
+        roomHistoryCache.push(msg);
+        msgCountEl.textContent = `${roomHistoryCache.length} msgs`;
+        renderMessage(msg);
+      } else {
+        unreadCounts[msg.room] = (unreadCounts[msg.room] || 0) + 1;
+        const hb = document.getElementById("hbadge-" + msg.room);
+        if (hb) { hb.textContent = String(unreadCounts[msg.room]); hb.style.display = "inline-flex"; }
+      }
+    });
+
+    socket.on("react message", ({ msgId, reactions }) => {
+      const el = messages.querySelector(`.msg[data-id="${msgId}"] .reactions`);
+      if (el) renderReactions(el, msgId, reactions);
+    });
+    socket.on("delete message", id => {
+      const el = messages.querySelector(`.msg[data-id="${id}"]`);
+      if (el) el.remove();
+    });
+
+    exportBtn.addEventListener("click", () => {
+      const txt = roomHistoryCache.map(m => `[${m.time || ""}] ${m.user}: ${m.text || "Media"}`).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([txt], { type:"text/plain" }));
+      a.download = `aks-${currentRoom.toLowerCase()}.txt`;
+      a.click();
+    });
+
+    roomPinBtn.addEventListener("click", () => {
+      const p = prompt("Pin text:");
+      if (p !== null) socket.emit("update pin", p.trim());
+    });
+    socket.on("update pin", p => { pinText.textContent = `📌 ${p || "No pin"}`; });
+
+    clearRoomBtn.addEventListener("click", () => {
+      if (confirm("Clear messages in this view?")) { messages.innerHTML = ""; msgCountEl.textContent = "0 msgs"; }
+    });
+  </script>
+</body>
+</html>
